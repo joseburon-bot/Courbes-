@@ -1,0 +1,4 @@
+1. Créer un dépôt GitHub et envoyer tous les fichiers à la racine (sauf apk.yml).
+2. Add file > Create new file, nom : .github/workflows/apk.yml, coller le contenu de apk.yml, valider.
+3. Onglet Actions > APK : attendre le voyant vert, télécharger courbes-pilote-apk (zip), installer app-debug.apk.
+Attention : une nouvelle version peut exiger de désinstaller l'ancienne, ce qui efface les courbes.

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b4f7a">
+<title>Courbes pilote by Azzura</title>
+<style>
+:root{color-scheme:light;--bg:#eef3f6;--p:#fff;--t:#0c2233;--m:#546b7a;--l:#c5d3dc;--b:#0b5c8c}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#081620;--p:#102533;--t:#eaf3f7;--m:#9fb6c4;--l:#2a4658;--b:#2b8cc4}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#0b4f7a;color:#fff;padding:14px}h1{margin:0;font-size:22px}header i{font-size:13px}
+main{max-width:720px;margin:auto;padding:12px}
+section{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:12px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 8px}label{display:block;font-size:13px;color:var(--m);margin-top:8px}
+input,select,button{font:inherit;color:var(--t);background:var(--p);border:1px solid var(--l);border-radius:9px;padding:10px;width:100%}
+input[type=checkbox]{width:22px;height:22px;vertical-align:middle}
+button{font-weight:700;margin-top:8px}.pri{background:var(--b);color:#fff}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+canvas{width:100%;height:340px;display:block}
+#live{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+.m{color:var(--m);font-size:13px}.e{border-left:6px solid;padding-left:10px;margin-top:12px}
+[hidden]{display:none!important}
+header{background:linear-gradient(135deg,#0b4f7a,#0e7490)}h1{font-size:32px}
+nav{display:flex;gap:4px;background:var(--p);border:1px solid var(--l);border-radius:18px;padding:5px;margin-bottom:12px;position:sticky;top:8px;z-index:5}
+nav button{border:0;margin:0;color:var(--m);border-radius:13px}nav button.on{background:linear-gradient(135deg,#d96b27,#e88d4f);color:#fff}
+section{border-radius:18px}
+#graph.full{position:fixed;inset:0;z-index:20;margin:0;border:0;border-radius:0;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}
+#graph.full canvas{flex:1;height:auto;min-height:0}#graph.full h2{display:none}
+</style></head><body>
+<header><button id="hlp" aria-label="Aide" style="float:right;width:42px;height:42px;margin:0;border-radius:50%;padding:0;font-size:22px;color:#fff;background:transparent;border-color:#fff">?</button><h1>Courbes pilote</h1><i>by Azzura</i></header>
+<dialog id="aide" style="max-width:92vw;border:1px solid var(--l);border-radius:16px;background:var(--p);color:var(--t)">
+<h2>Aide</h2><ol style="padding-left:20px;line-height:1.5">
+<li><b>Réglages</b> : choisissez le pilote, donnez un nom, notez les gains, l’allure, le vent et la mer.</li>
+<li><b>Essai</b> : choisissez GPS ou compas NMEA (APK), puis « Connecter ».</li>
+<li>Pilote stabilisé, « Démarrer ». Cap demandé vide : le cap actuel est pris.</li>
+<li>L’essai s’arrête à la fin de la durée (bips et vibration) ou avec « Arrêter l’essai ».</li>
+<li><b>Courbes</b> : comparez jusqu’à 4 essais. Les cases masquent une courbe.</li></ol>
+<p>Changez un seul réglage à la fois, avec la même durée, la même source de cap et des conditions proches. Gardez l’écran allumé.</p>
+<p class="m">Le GPS donne le cap fond (courant et dérive compris). L’appli n’envoie aucune commande au pilote.</p>
+<button id="hx" class="pri">Fermer</button></dialog>
+<main>
+<nav><button data-t="set" class="on">Réglages</button><button data-t="ess">Essai</button><button data-t="cur">Courbes</button></nav>
+<section id="set"><h2>Réglages de l’essai</h2>
+<label for="name">Nom</label><div style="display:flex;gap:8px"><input id="name"><button id="clr" style="width:auto;margin:0">Effacer</button></div>
+<label>Pilote<select id="pilot"></select></label>
+<div class="g" id="params"></div>
+<label>Allure, vent, mer<input id="note"></label>
+</section>
+<div id="ess" hidden>
+<section><h2>Cap</h2>
+<div class="g"><button id="bn" class="pri">Compas NMEA</button><button id="bg">GPS téléphone</button></div>
+<select id="src" hidden><option value="nmea">n</option><option value="gps">g</option></select>
+<button id="br">Réglages NMEA</button>
+<div id="net" hidden><div class="g">
+<label>Protocole<select id="proto"><option value="udp">UDP</option><option value="tcp">TCP</option></select></label>
+<label>Port<input id="port" inputmode="numeric" value="10110"></label></div>
+<label>Adresse<input id="host" value="255.255.255.255"></label></div>
+<button id="con">Connecter</button>
+<div id="live">---</div><div class="m" id="st">Non connecté</div></section>
+
+<section><h2>Essai</h2>
+<div class="g"><label>Cap demandé<input id="tg" inputmode="numeric"></label>
+<label>Durée<select id="dur"><option value="60">1 min</option><option value="120">2 min</option><option value="300" selected>5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1200">20 min</option><option value="1800">30 min</option></select></label></div>
+<button id="copy">Copier le cap actuel</button>
+<button id="go" class="pri">Démarrer</button>
+<button id="end" disabled>Arrêter l’essai</button>
+
+</section></div>
+<div id="cur" hidden><section id="graph"><h2>Comparaison</h2><button id="demo">Voir la démo</button><button id="fs">Plein écran</button><canvas id="c"></canvas>
+<div class="m">Écart au cap demandé, en degrés. Au-dessus de zéro : à tribord. L’échelle est agrandie entre −5° et +5°.</div>
+</section><section><div id="list"></div><button id="all">Effacer toutes les courbes</button></section></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),COL=["#1583c9","#e8710a","#1f9d63","#c2388f"],N=["Gain de barre","Contre-barre","Autotrim","Rate Limit"];
+let runs=[],run=null,cap=null,capT=0,src="",on=false,watch=null,buf="",seen={},wl=null,hide={};
+try{runs=JSON.parse(localStorage.getItem("cp_runs"))||[]}catch(e){}
+let real=null,auto=false;
+const save=()=>{if(real)return;try{localStorage.setItem("cp_runs",JSON.stringify(runs))}catch(e){say("Enregistrement impossible sur ce téléphone")}};
+const say=t=>$("st").textContent=t;
+const diff=(a,b)=>((a-b)%360+540)%360-180;
+const num=v=>v&&v.trim()!==""&&isFinite(+v)?+v:null;
+const fresh=()=>cap!=null&&Date.now()-capT<3000;
+const plug=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.NmeaNet;
+const A=["Gain de barre","Contre-barre","Rate limit","Autotrim"];
+const TPL={"Simrad AC12":A,"Simrad AC42":A,"Simrad NAC-3":["Taux de giration","Gain de barre","Contre-barre","Autotrim","Initialisation barre","Limite de barre"],"Raymarine":["Gain de barre","Contre-barre","Autotrim","Niveau de réponse"],"Autre":["Gain / P","Amortissement / D","Intégrale / I"]};
+function fields(){
+ $("params").textContent="";
+ TPL[$("pilot").value].forEach((n,i)=>{const l=document.createElement("label"),x=document.createElement("input");x.id="p"+i;x.inputMode="decimal";l.append(n,x);$("params").append(l)});
+}
+Object.keys(TPL).forEach(k=>$("pilot").add(new Option(k,k)));
+try{const k=localStorage.getItem("cp_pilot");if(TPL[k])$("pilot").value=k}catch(e){}
+$("pilot").onchange=()=>{fields();try{localStorage.setItem("cp_pilot",$("pilot").value)}catch(e){}};
+fields();
+let sog=null,sogT=0,ac=null;
+function spd(v){if(v!=null&&isFinite(v)){sog=v;sogT=Date.now()}}
+function got(h,s){cap=(h%360+360)%360;capT=Date.now();src=s}
+function line(l){
+ const i=l.indexOf("$");if(i<0)return;l=l.slice(i).trim();
+ const k=l.lastIndexOf("*");
+ if(k>0){let c=0;for(let j=1;j<k;j++)c^=l.charCodeAt(j);if(c!==parseInt(l.substr(k+1,2),16))return;l=l.slice(0,k)}
+ const f=l.split(","),id=f[0].slice(-3);
+ if(id==="RMC"){if(f[2]==="A")spd(num(f[7]));return}
+ if(id==="VTG"){spd(num(f[5]));return}if(!["HDT","HDG","HDM"].includes(id))return;
+ let v=num(f[1]);if(v==null)return;
+ if(id==="HDG"){const d=num(f[2]);if(d!=null)v+=f[3]==="W"?-d:d}
+ seen[id]=Date.now();
+ const best=run?run.src:["HDT","HDG","HDM"].find(s=>Date.now()-seen[s]<3000);
+ if(id===best)got(v,id);
+}
+const P=plug();
+if(P&&P.addListener){
+ P.addListener("data",e=>{buf+=e.text+(e.whole?"\n":"");const L=buf.split(/\r?\n|\r/);buf=L.pop().slice(-512);L.forEach(line)});
+ P.addListener("error",e=>say("Erreur réseau : "+e.message+". Touchez Connecter."));
+}
+function off(){if(P&&on)P.stop().catch(()=>{});if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;on=false;cap=null;seen={}}
+$("con").onclick=()=>{
+ if(run)return;off();buf="";
+ if($("src").value==="gps"){
+  watch=navigator.geolocation.watchPosition(p=>{const c=p.coords;if(c.speed!=null)spd(c.speed*1.944);if(c.heading!=null&&!isNaN(c.heading)&&c.speed*1.944>=1.5)got(c.heading,"GPS")},e=>say("Erreur GPS : "+e.message),{enableHighAccuracy:true});
+  say("Recherche GPS (il faut avancer à plus de 1,5 nd)");return}
+ if(!P){say("Le NMEA fonctionne seulement dans l’APK. Choisissez GPS pour essayer ici.");return}
+ on=true;say("Connexion…");
+ P.start({proto:$("proto").value,host:$("host").value.trim(),port:+$("port").value||10110}).catch(e=>say("Erreur : "+e.message));
+};
+function setSrc(v){
+ if(run)return;off();$("src").value=v;const g=v==="gps";
+ $("bg").className=g?"pri":"";$("bn").className=g?"":"pri";$("br").hidden=g;if(g)$("net").hidden=true;
+ $("live").textContent="---";say("Touchez Connecter");
+ try{localStorage.setItem("cp_src",v)}catch(e){}
+}
+$("bn").onclick=()=>setSrc("nmea");$("bg").onclick=()=>setSrc("gps");
+$("br").onclick=()=>$("net").hidden=!$("net").hidden;
+["proto","port","host"].forEach(i=>{try{const v=localStorage.getItem("cp_"+i);if(v)$(i).value=v}catch(e){}
+ $(i).onchange=()=>{try{localStorage.setItem("cp_"+i,$(i).value)}catch(e){}}});
+try{if(localStorage.getItem("cp_src")==="gps")setSrc("gps")}catch(e){}
+$("copy").onclick=()=>{if(fresh())$("tg").value=Math.round(cap)%360;else say("Pas encore de cap")};
+$("go").onclick=()=>{
+ if(run)return;
+ if(real)return say("Quittez la démo (écran Courbes).");
+ if(!$("tg").value.trim()&&fresh()){$("tg").value=Math.round(cap)%360;auto=true}
+ const tg=num($("tg").value);
+ if(runs.length>=4)return say("4 essais enregistrés : supprimez-en un.");
+ if(!fresh())return say("Pas de cap reçu : connectez d’abord.");
+ if(tg==null||tg<0||tg>360)return say("Indiquez le cap demandé (0 à 359).");
+ run={name:$("name").value.trim()||"Essai "+(runs.length+1),pilot:$("pilot").value,n:TPL[$("pilot").value],p:TPL[$("pilot").value].map((_,i)=>$("p"+i).value.trim()),note:$("note").value.trim(),tg,src,dur:+$("dur").value,t0:Date.now(),pts:[],vs:0,vn:0};
+ try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+ $("go").disabled=true;$("end").disabled=false;$("go").textContent="Essai en cours";
+ navigator.wakeLock&&navigator.wakeLock.request("screen").then(w=>wl=w).catch(()=>{});
+};
+function signal(){
+ navigator.vibrate&&navigator.vibrate([500,200,500,200,800]);
+ try{[0,.5,1].forEach(d=>{const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.3)})}catch(e){}
+}
+function stop(){
+ if(run.pts.length>1){runs.push(run);save()}
+ try{localStorage.removeItem("cp_cur")}catch(e){}
+ run=null;$("go").textContent="Démarrer";$("go").disabled=false;$("end").disabled=true;
+ if(auto){$("tg").value="";auto=false}wl&&wl.release().catch(()=>{});list();draw();
+}
+function stats(r){const a=r.pts.map(p=>p[1]),ab=a.map(Math.abs),mean=x=>x.reduce((s,v)=>s+v,0)/x.length;return[mean(ab),Math.max(...ab),mean(a)]}
+function draw(){
+ const c=$("c"),x=c.getContext("2d"),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;
+ c.width=w*r;c.height=h*r;x.scale(r,r);
+ const all=runs.map((u,i)=>({u,i})).filter(o=>!hide[o.i]);if(run&&run.pts.length)all.push({u:run,i:runs.length});
+ const F=d=>Math.sign(d)*(Math.abs(d)<=5?Math.abs(d):5+(Math.abs(d)-5)*.3),T=Math.max(60,...all.map(o=>o.u.dur)),Y=Math.ceil(Math.max(15,...all.flatMap(o=>o.u.pts.map(p=>Math.abs(p[1]))))/5)*5;
+ const px=t=>34+(w-40)*t/T,py=d=>h/2-F(d)/F(Y)*(h/2-18),col=getComputedStyle(document.body).color;
+ x.font="12px system-ui";x.fillStyle=x.strokeStyle=col;
+ const G=[1,2,3,4,5];for(let v=10;v<=Y;v+=5)G.push(v);
+ [0,...G,...G.map(v=>-v)].forEach(v=>{x.globalAlpha=v===0?.8:Math.abs(v)%5?.15:.35;x.beginPath();x.moveTo(34,py(v));x.lineTo(w-6,py(v));x.stroke();x.globalAlpha=1;x.fillText((v>0?"+":"")+v+"°",2,py(v)+4)});
+ x.fillText(T/60+" min",w-42,h-3);x.lineWidth=2;
+ all.forEach(o=>{x.strokeStyle=COL[o.i];x.beginPath();let prev=-9;o.u.pts.forEach(([t,d])=>{t-prev>3?x.moveTo(px(t),py(d)):x.lineTo(px(t),py(d));prev=t});x.stroke()});
+}
+const el=(t,txt,cls)=>{const e=document.createElement(t);e.textContent=txt;if(cls)e.className=cls;return e};
+function list(){
+ const L=$("list");L.textContent="";
+ if(!runs.length)L.append(el("p","Aucun essai enregistré. Faites d’abord un essai avec vos réglages habituels."));
+ runs.forEach((r,i)=>{
+  const d=el("div","","e"),lb=el("label",""),cb=el("input",""),[m,mx,b]=stats(r);
+  d.style.borderColor=COL[i];cb.type="checkbox";cb.checked=!hide[i];cb.onchange=()=>{hide[i]=!cb.checked;draw()};
+  lb.append(cb," "+r.name);
+  const del=el("button","Supprimer");del.onclick=()=>{if(del.textContent==="Supprimer"){del.textContent="Toucher encore pour supprimer";return}runs.splice(i,1);hide={};save();list();draw()};
+  d.append(lb,el("div","Écart moyen "+m.toFixed(1)+"°, maximal "+mx.toFixed(1)+"°, biais "+(b>0?"+":"")+b.toFixed(1)+"°"),
+   el("div",(r.pilot?r.pilot+" : ":"")+(r.n||N).map((n,k)=>n+" "+(r.p[k]||"non noté")).join(", "),"m"),
+   el("div","Vitesse moyenne "+(r.vn?(r.vs/r.vn).toFixed(1)+" nd":"non reçue"),"m"),
+   el("div",["Cap "+r.src+" "+r.tg+"°","durée "+Math.round(r.pts[r.pts.length-1][0])+" s",r.note].filter(Boolean).join(", "),"m"),del);
+  L.append(d)});
+ if(new Set(runs.map(r=>r.pilot)).size>1)L.append(el("p","Attention : les essais ne concernent pas le même pilote."));
+ if(new Set(runs.map(r=>r.src)).size>1)L.append(el("p","Attention : les essais n’utilisent pas la même source de cap."));
+}
+setInterval(()=>{
+ $("live").textContent=fresh()?Math.round(cap)%360+"°":"---";
+ if(fresh())say((run?"Essai en cours, "+Math.round((Date.now()-run.t0)/1000)+" s":"Cap reçu")+" ("+src+")");
+ else if(run)say("Cap perdu, essai en cours");
+ if(run){const t=(Date.now()-run.t0)/1000;
+  if(fresh()&&src===run.src&&t<=run.dur+1){run.pts.push([+t.toFixed(1),+diff(cap,run.tg).toFixed(1)]);if(sog!=null&&Date.now()-sogT<5000){run.vs+=sog;run.vn++}
+   try{localStorage.setItem("cp_cur",JSON.stringify(run))}catch(e){}}
+  draw();if(t>=run.dur){stop();signal();say("Essai terminé et enregistré")}}
+},1000);
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.className=x===b?"on":"");
+ ["set","ess","cur"].forEach(i=>$(i).hidden=i!==b.dataset.t);draw()});
+$("fs").onclick=()=>{const f=$("graph").classList.toggle("full");$("fs").textContent=f?"Quitter le plein écran":"Plein écran";draw()};
+$("tg").oninput=()=>auto=false;
+$("end").onclick=()=>{if(run){stop();say("Essai arrêté et enregistré")}};
+$("demo").onclick=()=>{
+ if(run)return;
+ if(real){runs=real;real=null}else{
+  real=runs;
+  runs=[["Démo : référence",5,45,1,"0.50","0.30"],["Démo : plus de contre-barre",2.5,45,.5,"0.50","0.60"],["Démo : moins de gain",3.5,70,1.5,"0.35","0.60"]].map(([name,amp,per,off,g,cb])=>({name,pilot:"Autre",n:["Gain de barre","Contre-barre"],p:[g,cb],note:"valeurs fictives",tg:180,src:"démo",dur:300,
+   pts:Array.from({length:301},(_,t)=>[t,+(off+amp*Math.sin(t*6.283/per)*(0.35+0.65*Math.exp(-t/150))).toFixed(1)])}));
+ }
+ hide={};$("demo").textContent=real?"Quitter la démo":"Voir la démo";list();draw();
+};
+$("clr").onclick=()=>{$("name").value="";$("name").focus()};
+$("all").onclick=()=>{const b=$("all");if(real||run||!runs.length)return;
+ if(b.textContent.startsWith("Effacer")){b.textContent="Toucher encore pour tout effacer";setTimeout(()=>b.textContent="Effacer toutes les courbes",4000);return}
+ runs=[];hide={};save();list();draw();b.textContent="Effacer toutes les courbes"};
+try{const r=JSON.parse(localStorage.getItem("cp_cur"));if(r&&r.pts.length>1&&runs.length<4){r.name+=" (interrompu)";runs.push(r);save()}localStorage.removeItem("cp_cur")}catch(e){}
+$("hlp").onclick=()=>$("aide").showModal();$("hx").onclick=()=>$("aide").close();
+onresize=draw;list();draw();
+</script><script>if(!window.Capacitor&&"serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body></html>
